@@ -43,6 +43,7 @@ fn stage_1(lua: &Lua) -> Result<()> {
 	// Components
 	lua.load(preset!("components/current")).set_name("current.lua").exec()?;
 	lua.load(preset!("components/entity")).set_name("entity.lua").exec()?;
+	lua.load(preset!("components/file_list")).set_name("file_list.lua").exec()?;
 	lua.load(preset!("components/header")).set_name("header.lua").exec()?;
 	lua.load(preset!("components/linemode")).set_name("linemode.lua").exec()?;
 
@@ -70,4 +71,104 @@ fn stage_2(lua: &Lua) -> mlua::Result<()> {
 	}
 
 	Ok(())
+}
+
+#[cfg(test)]
+mod linemode_tests;
+
+#[cfg(test)]
+mod tests {
+	use ratatui::{buffer::Buffer, layout::Rect};
+	use yazi_binding::elements::render_once;
+
+	use super::*;
+
+	#[test]
+	fn shared_file_list_renders_measured_rows_and_first_row_metadata() {
+		let lua = Lua::new();
+		stage_1(&lua).unwrap();
+		let widgets = lua.load(r#"
+			rt = { mgr = { filename_display = 'wrap', filename_max_lines = 2 } }
+			Entity = {
+				_children = { { id = 1, width = 1 }, { id = 2, width = 2 }, { id = 4, width = 0 } },
+				new = function(self, f) return setmetatable({ _file = f }, { __index = self }) end,
+				redraw = function(self) return ui.Line(' @ ' .. self._file.name) end,
+				ellipsis = function() return '….txt' end,
+			}
+			Linemode = {
+				new = function(self) return self end,
+				redraw = function() return ui.Line(' 9K') end,
+			}
+			local files = {
+				{ idx = 1, name = 'a' }, { idx = 2, name = 'abcdefghijklm.txt' }, { idx = 3, name = 'b' },
+			}
+			local folder = { window = files }
+			function folder:layout(opts, measure)
+				assert(measure(files[1]) == 1)
+				assert(measure(files[2]) == 2)
+				assert(measure(files[3]) == 1)
+				return {
+					{ index = 1, y = 1, height = 1 }, { index = 2, y = 2, height = 2 },
+					{ index = 3, y = 4, height = 1 },
+				}, 0
+			end
+			local list = FileList:new(ui.Rect { w = 12, h = 4 }, folder)
+			return list:redraw()
+		"#).eval().unwrap();
+		let area = Rect::new(0, 0, 12, 4);
+		let mut buf = Buffer::empty(area);
+		render_once(widgets, &mut buf, |_| area);
+		let rows: Vec<String> = (0..4).map(|y| (0..12).map(|x| buf[(x, y)].symbol()).collect()).collect();
+		assert_eq!(rows, [" @ a      9K", " @ abcdef 9K", "   g….txt   ", " @ b      9K"]);
+	}
+
+	#[test]
+	fn selection_marker_covers_both_rows() {
+		let lua = Lua::new();
+		stage_1(&lua).unwrap();
+		let widgets = lua.load(r#"
+			rt = { mgr = { filename_display = 'wrap' } }
+			th = { mgr = { marker_symbol = '▌' } }
+			local style = ui.Style():fg('red')
+			Marker.style = function(self, file) return file.idx == 2 and style or nil end
+			local folder = { window = { { idx = 1 }, { idx = 2 }, { idx = 3 } } }
+			function folder:row(index)
+				return ({ { 1, 1 }, { 2, 2 }, { 4, 1 } })[index]
+			end
+			return Marker:new(ui.Rect { x = 1, w = 12, h = 4 }, folder):redraw()
+		"#).eval().unwrap();
+		let area = Rect::new(0, 0, 13, 4);
+		let mut buf = Buffer::empty(area);
+		render_once(widgets, &mut buf, |_| area);
+		assert_eq!((buf[(0, 1)].symbol(), buf[(0, 2)].symbol()), ("▌", "▌"));
+		assert_eq!((buf[(0, 0)].symbol(), buf[(0, 3)].symbol()), (" ", " "));
+	}
+
+	#[test]
+	fn wrapping_uses_square_padding_in_all_file_panels() {
+		let lua = Lua::new();
+		stage_1(&lua).unwrap();
+		for display in ["truncate", "wrap"] {
+			lua.globals().set("display", display).unwrap();
+			let lines: Vec<mlua::UserDataRef<yazi_binding::elements::Line>> = lua.load(r#"
+				rt = { mgr = { filename_display = display } }
+				local style = ui.Style():bg('blue')
+				th = { indicator = { current = style, parent = style, preview = style,
+					padding = { open = '', close = '' } } }
+				local lines = {}
+				for _, panel in ipairs { 'current', 'parent', 'preview' } do
+					local file = { is_hovered = true, in_current = panel == 'current',
+						in_preview = panel == 'preview', style = function() return ui.Style() end }
+					lines[#lines + 1] = ui.Line { Entity:new(file):padding() }
+					lines[#lines + 1] = ui.Line { Linemode:new(file):padding() }
+				end
+				return lines
+			"#).eval().unwrap();
+			let symbols: Vec<String> = lines.iter()
+				.map(|line| line.spans.iter().map(|span| span.content.as_ref()).collect()).collect();
+			let expected = if display == "wrap" { vec![" "; 6] } else { vec!["", "", "", "", "", ""] };
+			assert_eq!(symbols, expected, "padding in {display} mode");
+			assert!(lines.iter().all(|line| line.width() == 1));
+		}
+	}
 }

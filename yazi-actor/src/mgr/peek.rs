@@ -21,7 +21,7 @@ impl Actor for Peek {
 		}
 
 		let mime = cx.mgr.mimetype.owned(&hovered.url).unwrap_or_default();
-		let folder = cx.tab().hovered_folder().map(|f| (f.offset, f.cha));
+		let folder = cx.tab().hovered_folder().map(|f| (f.visible_offset(), f.cha));
 
 		if !cx.tab().preview.same_url(&hovered.url) {
 			cx.tab_mut().preview.skip = folder.map(|f| f.0).unwrap_or_default();

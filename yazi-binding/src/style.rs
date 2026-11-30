@@ -130,8 +130,43 @@ impl UserData for Style {
 		});
 
 		methods.add_method("patch", |_, me, other: Self| Ok(Self(me.patch(other))));
+		methods.add_method("swap_colors", |_, me, ()| {
+			let mut style = me.0;
+			std::mem::swap(&mut style.fg, &mut style.bg);
+			Ok(Self(style))
+		});
 
 		methods
 			.add_method("raw", |lua, me, ()| lua.to_value_with(&yazi_config::Style::from(me.0), SER_OPT));
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use mlua::{Lua, ObjectLike, UserDataRef};
+	use ratatui::style::{Color, Style as RawStyle};
+
+	use super::*;
+
+	#[test]
+	fn swap_colors_preserves_unset_fields_modifiers_and_original() {
+		let lua = Lua::new();
+		let original = Style(RawStyle::new().fg(Color::Red).add_modifier(Modifier::REVERSED));
+		let userdata = lua.create_userdata(original).unwrap();
+		let swapped: UserDataRef<Style> = userdata.call_method("swap_colors", ()).unwrap();
+		assert_eq!(swapped.fg, None);
+		assert_eq!(swapped.bg, Some(Color::Red));
+		assert_eq!(swapped.add_modifier, original.add_modifier);
+		assert_eq!(userdata.borrow::<Style>().unwrap().0, original.0);
+	}
+
+	#[test]
+	fn swapping_twice_restores_both_colors() {
+		let lua = Lua::new();
+		let original = Style(RawStyle::new().fg(Color::Blue).bg(Color::Black));
+		let userdata = lua.create_userdata(original).unwrap();
+		let swapped: mlua::AnyUserData = userdata.call_method("swap_colors", ()).unwrap();
+		let restored: UserDataRef<Style> = swapped.call_method("swap_colors", ()).unwrap();
+		assert_eq!(restored.0, original.0);
 	}
 }

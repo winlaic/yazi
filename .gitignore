@@ -1,4 +1,5 @@
 target/
+/tmp/
 yazi-*/completions
 node_modules/
 

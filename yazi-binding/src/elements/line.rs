@@ -128,6 +128,7 @@ impl FromLua for Line {
 
 impl UserData for Line {
 	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+		super::line_wrap::add_methods(methods);
 		crate::impl_area_method!(methods);
 		crate::impl_style_method!(methods, style);
 		crate::impl_style_shorthands!(methods, style);

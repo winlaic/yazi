@@ -6,6 +6,19 @@ Linemode = {
 	},
 }
 
+local function apply_metadata_style(linemode, line)
+	local style = th.mgr.linemode
+	if not style then
+		return line
+	end
+
+	local base = Entity:new(linemode._file):style()
+	if base:patch(style):raw().reversed then
+		style = style:swap_colors()
+	end
+	return ui.Line(line):style(style)
+end
+
 function Linemode:new(file) return setmetatable({ _file = file }, { __index = self }) end
 
 function Linemode:solo()
@@ -17,10 +30,10 @@ function Linemode:solo()
 	if mode == "none" or mode == "solo" then
 		return ""
 	elseif not self[mode] then
-		return " " .. mode
+		return apply_metadata_style(self, " " .. mode)
 	else
 		local line = ui.Line(self[mode](self))
-		return line:visible() and ui.Line { " ", line } or line
+		return apply_metadata_style(self, line:visible() and ui.Line { " ", line } or line)
 	end
 end
 
@@ -65,7 +78,7 @@ function Linemode:owner()
 end
 
 function Linemode:padding()
-	if not self._file.is_hovered then
+	if rt.mgr.filename_display == "wrap" or not self._file.is_hovered then
 		return " "
 	end
 

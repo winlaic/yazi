@@ -10,9 +10,11 @@ function M:peek(job)
 		return
 	end
 
-	local bound = math.max(0, #folder.files - job.area.h)
-	if job.skip > bound then
-		return ya.emit("peek", { bound, only_if = job.file.url, upper_bound = true })
+	if rt.mgr.filename_display ~= "wrap" then
+		local bound = math.max(0, #folder.files - job.area.h)
+		if job.skip > bound then
+			return ya.emit("peek", { bound, only_if = job.file.url, upper_bound = true })
+		end
 	end
 
 	if #folder.files == 0 then
@@ -21,20 +23,12 @@ function M:peek(job)
 		return ya.preview_widget(job, ui.Text(s):area(job.area):align(ui.Align.CENTER):wrap(ui.Wrap.YES))
 	end
 
-	local left, right = {}, {}
-	for _, f in ipairs(folder.window) do
-		local entity = Entity:new(f)
-		left[#left + 1], right[#right + 1] = entity:redraw(), Linemode:new(f):redraw()
-
-		local max = math.max(0, job.area.w - right[#right]:width())
-		left[#left]:truncate { max = max, ellipsis = entity:ellipsis(max) }
+	local list = FileList:new(job.area, folder)
+	local elements = list:redraw(job.skip, false)
+	if rt.mgr.filename_display == "wrap" and job.skip > list._offset then
+		return ya.emit("peek", { list._offset, only_if = job.file.url, upper_bound = true })
 	end
-
-	ya.preview_widget(job, {
-		ui.List(left):area(job.area),
-		ui.Text(right):area(job.area):align(ui.Align.RIGHT),
-		table.unpack(Marker:new(job.area, folder):redraw()),
-	})
+	ya.preview_widget(job, ya.list_merge(elements, Marker:new(job.area, folder):redraw()))
 end
 
 function M:seek(job)
@@ -42,6 +36,10 @@ function M:seek(job)
 	if folder and folder.cwd == job.file.url then
 		local step = math.floor(job.units * job.area.h / 10)
 		local bound = math.max(0, #folder.files - job.area.h)
+		if rt.mgr.filename_display == "wrap" then
+			step = FileList:new(job.area, folder):step(cx.active.preview.skip, step) - cx.active.preview.skip
+			bound = math.max(0, #folder.files - 1)
+		end
 		ya.emit("peek", {
 			ya.clamp(0, cx.active.preview.skip + step, bound),
 			only_if = job.file.url,

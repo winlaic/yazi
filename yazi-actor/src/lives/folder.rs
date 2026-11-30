@@ -1,15 +1,15 @@
 use std::ops::{Deref, Range};
 
-use mlua::{AnyUserData, UserData, UserDataFields, Value};
+use mlua::{AnyUserData, UserData, UserDataFields, UserDataMethods, Value};
 use yazi_binding::{FolderStage, Url, cached_field};
-use yazi_config::LAYOUT;
+use yazi_config::{LAYOUT, YAZI, mgr::FilenameDisplay};
 
 use super::{File, Files, Lives, PtrCell};
 
 pub(super) struct Folder {
 	window: Range<usize>,
 	inner:  PtrCell<yazi_core::tab::Folder>,
-	tab:    PtrCell<yazi_core::tab::Tab>,
+	pub(super) tab: PtrCell<yazi_core::tab::Tab>,
 
 	v_cwd:     Option<Value>,
 	v_files:   Option<Value>,
@@ -53,13 +53,27 @@ impl Folder {
 }
 
 impl UserData for Folder {
+	fn add_methods<M: UserDataMethods<Self>>(methods: &mut M) {
+		super::folder_layout::add_methods(methods);
+	}
+
 	fn add_fields<F: UserDataFields<Self>>(fields: &mut F) {
 		cached_field!(fields, cwd, |_, me| Ok(Url::new(&me.url)));
 		cached_field!(fields, files, |_, me| Files::make(0..me.files.len(), me, &me.tab));
 		cached_field!(fields, stage, |_, me| Ok(FolderStage::new(me.stage.clone())));
-		cached_field!(fields, window, |_, me| Files::make(me.window.clone(), me, &me.tab));
+		cached_field!(fields, window, |_, me| {
+			let viewport = me.viewport.lock();
+			let window =
+				if YAZI.mgr.filename_display == FilenameDisplay::Wrap
+					&& viewport.revision == me.files.revision && !viewport.rows.is_empty() {
+					viewport.offset..viewport.rows.last().unwrap().index + 1
+				} else {
+					me.window.start.min(me.files.len())..me.window.end.min(me.files.len())
+				};
+			Files::make(window, me, &me.tab)
+		});
 
-		fields.add_field_method_get("offset", |_, me| Ok(me.offset));
+		fields.add_field_method_get("offset", |_, me| Ok(me.visible_offset()));
 		fields.add_field_method_get("cursor", |_, me| Ok(me.cursor));
 		cached_field!(fields, hovered, |_, me| {
 			me.hovered().map(|_| File::make(me.cursor, me, &me.tab)).transpose()

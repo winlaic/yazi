@@ -1,12 +1,14 @@
 use std::mem;
 
-use yazi_config::{LAYOUT, YAZI};
+use parking_lot::Mutex;
+use yazi_config::{LAYOUT, YAZI, mgr::FilenameDisplay};
 use yazi_dds::Pubsub;
 use yazi_fs::{File, Files, FilesOp, FolderStage, cha::Cha};
 use yazi_macro::err;
 use yazi_shared::{Id, path::{AsPath, PathBufDyn, PathDyn}, url::UrlBuf};
 use yazi_widgets::{Scrollable, Step};
 
+use super::FolderViewport;
 use crate::MgrProxy;
 
 pub struct Folder {
@@ -20,6 +22,8 @@ pub struct Folder {
 
 	pub page:  usize,
 	pub trace: Option<PathBufDyn>,
+
+	pub viewport: Mutex<FolderViewport>,
 }
 
 impl Default for Folder {
@@ -33,6 +37,8 @@ impl Default for Folder {
 			cursor: Default::default(),
 			page:   Default::default(),
 			trace:  Default::default(),
+
+			viewport: Default::default(),
 		}
 	}
 }
@@ -43,6 +49,7 @@ impl<T: Into<UrlBuf>> From<T> for Folder {
 
 impl Folder {
 	pub fn update(&mut self, op: FilesOp) -> bool {
+		self.invalidate_viewport();
 		let (stage, revision) = (self.stage.clone(), self.files.revision);
 		match op {
 			FilesOp::Full(_, _, cha) => {
@@ -93,6 +100,24 @@ impl Folder {
 	}
 
 	pub fn arrow(&mut self, step: impl Into<Step>) -> bool {
+		let step = step.into();
+		if YAZI.mgr.filename_display == FilenameDisplay::Wrap {
+			if self.viewport.get_mut().revision != self.files.revision {
+				self.invalidate_viewport();
+			}
+			let old = (self.cursor, self.offset);
+			let viewport = self.viewport.get_mut();
+			if !viewport.rows.is_empty() {
+				self.offset = viewport.offset;
+			}
+			self.cursor = step.add(self.cursor, self.files.len(), self.limit());
+			if self.files.is_empty() {
+				self.offset = 0;
+				*self.viewport.get_mut() = FolderViewport::default();
+			}
+			self.sync_page(false);
+			return old != (self.cursor, self.offset);
+		}
 		let mut b = if self.files.is_empty() {
 			(mem::take(&mut self.cursor), mem::take(&mut self.offset)) != (0, 0)
 		} else {
@@ -167,6 +192,24 @@ impl Folder {
 
 	#[inline]
 	pub fn hovered_mut(&mut self) -> Option<&mut File> { self.files.get_mut(self.cursor) }
+
+	pub fn visible_offset(&self) -> usize {
+		let viewport = self.viewport.lock();
+		if YAZI.mgr.filename_display == FilenameDisplay::Wrap
+			&& viewport.revision == self.files.revision && !viewport.rows.is_empty() {
+			viewport.offset
+		} else {
+			self.offset
+		}
+	}
+
+	pub fn invalidate_viewport(&mut self) {
+		let viewport = self.viewport.get_mut();
+		if !viewport.rows.is_empty() {
+			self.offset = viewport.offset;
+		}
+		*viewport = FolderViewport::default();
+	}
 
 	pub fn paginate(&self, page: usize) -> &[File] {
 		let len = self.files.len();

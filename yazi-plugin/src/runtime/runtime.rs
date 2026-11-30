@@ -51,6 +51,8 @@ fn mgr() -> Composer<ComposerGet, ComposerSet> {
 			b"sort_fallback" => lua.to_value_with(&m.sort_fallback, SER_OPT)?,
 
 			b"linemode" => lua.create_string(&m.linemode)?.into_lua(lua)?,
+			b"filename_display" => lua.to_value_with(&m.filename_display, SER_OPT)?,
+			b"filename_max_lines" => m.filename_max_lines.into_lua(lua)?,
 			b"show_hidden" => m.show_hidden.get().into_lua(lua)?,
 			b"show_symlink" => m.show_symlink.get().into_lua(lua)?,
 			b"scrolloff" => m.scrolloff.get().into_lua(lua)?,

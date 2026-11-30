@@ -43,6 +43,10 @@ pub struct App {
 pub struct Mgr {
 	pub cwd: Style,
 
+	// File metadata
+	#[serde(default)]
+	pub linemode: Option<Style>,
+
 	// Find
 	pub find_keyword:  Style,
 	pub find_position: Style,

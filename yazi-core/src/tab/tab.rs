@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use anyhow::Result;
 use ratatui::layout::Rect;
 use tokio::task::JoinHandle;
-use yazi_config::{LAYOUT, popup::{Origin, Position}};
+use yazi_config::{LAYOUT, YAZI, mgr::FilenameDisplay, popup::{Origin, Position}};
 use yazi_emulator::Dimension;
 use yazi_fs::File;
 use yazi_shared::{Id, Ids, url::{UrlBuf, UrlLike}};
@@ -81,6 +81,13 @@ impl Tab {
 	pub fn hovered_mut(&mut self) -> Option<&mut File> { self.current.hovered_mut() }
 
 	pub fn hovered_rect(&self) -> Option<Rect> {
+		if YAZI.mgr.filename_display == FilenameDisplay::Wrap {
+			let viewport = self.current.viewport.lock();
+			if viewport.revision != self.current.files.revision { return None; }
+			let mut rect = viewport.rect(self.current.cursor)?;
+			rect.y = rect.y.saturating_sub(1);
+			return Some(rect);
+		}
 		let y = self.current.files.position(self.hovered()?.urn())? - self.current.offset;
 
 		let mut rect = LAYOUT.get().current;

@@ -27,31 +27,20 @@ end
 function Current:reflow() return { self } end
 
 function Current:redraw()
-	local files = self._folder.window
+	local files = rt.mgr.filename_display == "wrap" and self._folder.files or self._folder.window
 	if #files == 0 then
 		return self:empty()
 	end
 
-	local left, right = {}, {}
-	for _, f in ipairs(files) do
-		local entity = Entity:new(f)
-		left[#left + 1], right[#right + 1] = entity:redraw(), Linemode:new(f):redraw()
-
-		local max = math.max(0, self._area.w - right[#right]:width())
-		left[#left]:truncate { max = max, ellipsis = entity:ellipsis(max) }
-	end
-
-	return {
-		ui.List(left):area(self._area),
-		ui.Text(right):area(self._area):align(ui.Align.RIGHT),
-	}
+	return FileList:new(self._area, self._folder):redraw()
 end
 
 -- Mouse events
 function Current:click(event, up)
 	local y = event.y - self._area.y + 1
-	if self._folder.window[y] then
-		Entity:new(self._folder.window[y]):click(event, up)
+	local file = FileList:new(self._area, self._folder):at_row(y)
+	if file then
+		Entity:new(file):click(event, up)
 	end
 end
 

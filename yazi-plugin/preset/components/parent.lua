@@ -17,27 +17,15 @@ function Parent:redraw()
 		return {}
 	end
 
-	local left, right = {}, {}
-	for _, f in ipairs(self._folder.window) do
-		local entity = Entity:new(f)
-		left[#left + 1], right[#right + 1] = entity:redraw(), Linemode:new(f):redraw()
-
-		local max = math.max(0, self._area.w - right[#right]:width())
-		left[#left]:truncate { max = max, ellipsis = entity:ellipsis(max) }
-	end
-
-	return {
-		ui.List(left):area(self._area),
-		ui.Text(right):area(self._area):align(ui.Align.RIGHT),
-	}
+	return FileList:new(self._area, self._folder):redraw()
 end
 
 -- Mouse events
 function Parent:click(event, up)
 	local y = event.y - self._area.y + 1
-	local window = self._folder and self._folder.window or {}
-	if window[y] then
-		Entity:new(window[y]):click(event, up)
+	local file = self._folder and FileList:new(self._area, self._folder):at_row(y)
+	if file then
+		Entity:new(file):click(event, up)
 	elseif not up and event.is_left then
 		ya.emit("leave", {})
 	end

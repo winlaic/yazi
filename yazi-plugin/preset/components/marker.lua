@@ -34,12 +34,19 @@ function Marker:redraw()
 
 	local last = { 0, 0, nil } -- start, end, style
 	for i, f in ipairs(self._folder.window) do
-		local style = self:style(f)
-		if i - last[2] > 1 or last[3] ~= style then
-			append(last)
-			last = { i, i, style }
-		else
-			last[2] = i
+		local first, finish = i, i
+		if rt.mgr.filename_display == "wrap" then
+			local row = self._folder:row(f.idx)
+			first, finish = row and row[1], row and row[1] + row[2] - 1
+		end
+		if first then
+			local style = self:style(f)
+			if first - last[2] > 1 or last[3] ~= style then
+				append(last)
+				last = { first, finish, style }
+			else
+				last[2] = finish
+			end
 		end
 	end
 
