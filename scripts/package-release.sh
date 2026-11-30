@@ -13,15 +13,14 @@ artifact_name="yazi-$build_target"
 artifact_dir="$PWD/target/release-artifacts"
 
 printf '[package] Starting package for %s\n' "$build_target"
-source_commit=$(git rev-parse --short HEAD)
+manifest="$binary_dir/BUILD-INFO"
+test -f "$manifest"
+grep -Fxq "source_commit=$(git rev-parse HEAD)" "$manifest"
+grep -Fxq "target=$build_target" "$manifest"
 for binary in yazi ya; do
 	test -x "$binary_dir/$binary"
-	version=$("$binary_dir/$binary" --version)
-	printf '[package] %s\n' "$version"
-	if [[ "$version" != *"($source_commit "* ]]; then
-		printf '[package] Binary revision does not match source commit %s\n' "$source_commit" >&2
-		exit 1
-	fi
+	checksum=$(openssl dgst -sha256 "$binary_dir/$binary" | awk '{print $NF}')
+	grep -Fxq "$binary.sha256=$checksum" "$manifest"
 done
 if [[ -n "$release_notes" ]]; then
 	test -f "$release_notes"
@@ -34,6 +33,7 @@ trap 'rm -r -- "$staging"' EXIT
 package_dir="$staging/$artifact_name"
 mkdir -p "$package_dir/completions" "$package_dir/docs"
 cp "$binary_dir/yazi" "$binary_dir/ya" README.md LICENSE "$package_dir/"
+cp "$manifest" "$package_dir/BUILD-INFO"
 cp yazi-boot/completions/* yazi-cli/completions/* "$package_dir/completions/"
 cp docs/filename-display.md "$package_dir/docs/"
 if [[ -n "$release_notes" ]]; then

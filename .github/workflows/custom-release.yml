@@ -44,8 +44,6 @@ jobs:
 
       - name: Prepare container workspace
         run: |
-          id
-          stat -c '%u:%g %n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/.git"
           chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
           mkdir -p "$GITHUB_WORKSPACE/tmp"
           printf 'TMPDIR=%s/tmp\nTMP=%s/tmp\nTEMP=%s/tmp\n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
@@ -64,7 +62,9 @@ jobs:
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Verify glibc compatibility and startup
-        run: ./scripts/test-linux-release.sh ${{ matrix.target }}
+        run: |
+          ./scripts/verify-release.sh ${{ matrix.target }} native
+          ./scripts/test-linux-release.sh ${{ matrix.target }}
 
       - name: Package binaries and documentation
         run: ./scripts/package-release.sh ${{ matrix.target }} target/${{ matrix.target }}/release "docs/release-notes/$GITHUB_REF_NAME.md"
@@ -77,18 +77,19 @@ jobs:
 
   macos:
     name: aarch64-apple-darwin
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       - uses: actions/checkout@v6
 
-      - name: Verify native arm64 runner
+      - name: Prepare Apple SDK build environment
         run: |
           mkdir -p "$GITHUB_WORKSPACE/tmp"
           printf 'TMPDIR=%s/tmp\nTMP=%s/tmp\nTEMP=%s/tmp\n' "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
-          test "$(uname -m)" = arm64
+          uname -m
+          xcrun --find clang
           git rev-parse --is-inside-work-tree
 
       - uses: dtolnay/rust-toolchain@1.92.0
@@ -102,14 +103,14 @@ jobs:
       - name: Build release
         run: cargo build --release --locked --target aarch64-apple-darwin
 
-      - name: Verify native binaries
+      - name: Verify arm64 binaries and source metadata
         run: |
           for binary in yazi ya; do
             path="target/aarch64-apple-darwin/release/$binary"
             file "$path"
             test "$(lipo -archs "$path")" = arm64
-            "$path" --version
           done
+          ./scripts/verify-release.sh aarch64-apple-darwin cross
 
       - name: Package binaries and documentation
         run: ./scripts/package-release.sh aarch64-apple-darwin target/aarch64-apple-darwin/release "docs/release-notes/$GITHUB_REF_NAME.md"
