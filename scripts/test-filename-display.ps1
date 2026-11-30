@@ -3,7 +3,9 @@ param(
     [string] $Mode = 'wrap',
 
     [ValidateRange(1, 255)]
-    [int] $MaxLines = 2
+    [int] $MaxLines = 2,
+
+    [switch] $Striped
 )
 
 $OriginalLocation = Get-Location
@@ -23,7 +25,7 @@ try {
     }
 
     Set-Location -LiteralPath $RepoRoot
-    Write-Host "Starting isolated filename display demo: mode=$Mode, max_lines=$MaxLines"
+    Write-Host "Starting isolated filename display demo: mode=$Mode, max_lines=$MaxLines, striped=$Striped"
 
     $SessionId = [Guid]::NewGuid().ToString('N')
     $RunRoot = Join-Path $RepoRoot "tmp/yazi-filename-demo/$SessionId"
@@ -50,6 +52,9 @@ filename_max_lines = $MaxLines
 [mgr]
 linemode = { fg = "#8a8a8a" }
 "@
+    if ($Striped) {
+        $Theme += "`n" + 'stripe = { bg = "#202020" }'
+    }
     [System.IO.File]::WriteAllText((Join-Path $ConfigRoot 'theme.toml'), "$Theme`n", $Utf8)
 
     for ($Index = 1; $Index -le 80; $Index++) {

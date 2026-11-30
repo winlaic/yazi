@@ -44,10 +44,41 @@ function FileList:step(cursor, rows)
 end
 
 function FileList:redraw(offset, anchor)
-	if rt.mgr.filename_display ~= "wrap" then
-		return self:truncate()
+	local elements = rt.mgr.filename_display == "wrap" and self:wrap(offset, anchor) or self:truncate()
+	if not th.mgr.stripe then
+		return elements
 	end
 
+	return ya.list_merge(self:backgrounds(), elements)
+end
+
+function FileList:backgrounds()
+	local elements, style = {}, th.mgr.stripe
+	local function add(file, y, height)
+		if file.idx % 2 ~= 0 or file.is_hovered then
+			return
+		end
+		elements[#elements + 1] = ui.Text(""):style(style):area(ui.Rect {
+			x = self._area.x,
+			y = self._area.y + y - 1,
+			w = self._area.w,
+			h = height,
+		})
+	end
+
+	if self._rows then
+		for _, row in ipairs(self._rows) do
+			add(self._folder.files[row.index], row.y, row.height)
+		end
+	else
+		for y, file in ipairs(self._folder.window) do
+			add(file, y, 1)
+		end
+	end
+	return elements
+end
+
+function FileList:wrap(offset, anchor)
 	local left, right = {}, {}
 	for _, row in ipairs(self:layout(offset, anchor)) do
 		local entry = self._entries[row.index]

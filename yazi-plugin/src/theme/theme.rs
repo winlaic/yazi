@@ -51,6 +51,7 @@ fn mgr() -> Composer<ComposerGet, ComposerSet> {
 		match key {
 			b"cwd" => Style::from(m.cwd).into_lua(lua),
 			b"linemode" => m.linemode.map(Style::from).into_lua(lua),
+			b"stripe" => m.stripe.map(Style::from).into_lua(lua),
 
 			b"find_keyword" => Style::from(m.find_keyword).into_lua(lua),
 			b"find_position" => Style::from(m.find_position).into_lua(lua),

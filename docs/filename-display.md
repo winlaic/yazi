@@ -12,6 +12,9 @@ under `tmp/yazi-filename-demo/`. It uses the built-in theme and keymap, leaving
 your normal Yazi configuration untouched. Press `q` to exit; the sample files and
 logs are retained for inspection and can be removed afterward.
 
+Add `-Striped` to try alternating gray entry backgrounds with either filename
+display mode. It only changes the generated demo theme.
+
 To wrap long filenames in the parent, current, and directory preview panels, add
 the following to `yazi.toml`:
 
@@ -43,6 +46,23 @@ behavior. Configured colors are applied as visible foreground/background colors,
 including when the hovered filename uses reverse highlighting. Setting only
 `fg` leaves the selected row's existing background intact. Indicator padding
 retains its own styling.
+
+Alternating file entry backgrounds are an optional addition in `theme.toml`:
+
+```toml
+[mgr]
+stripe = { bg = "#303030" }
+```
+
+Omitting `stripe` disables the feature and keeps the existing rendering path.
+TOML has no `null` value; remove the field to disable it. The example uses a subtle
+gray for dark terminals; choose a lighter gray such as `#eeeeee` for light themes.
+The second, fourth, and subsequent even entries in the sorted or filtered
+directory receive the style across the panel width. Scrolling retains the entry
+parity. Every continuation row of a wrapped entry uses the same background,
+including rows clipped at the panel edge. The parent, current, and directory
+preview panels share this behavior. Hovered entries retain their existing
+highlight. File-specific colors and metadata styles render above the stripe.
 
 `filename_display` defaults to `"truncate"`, which retains the original single-row
 rendering and scrolling. `filename_max_lines` defaults to `2` and must be a positive

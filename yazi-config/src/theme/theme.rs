@@ -47,6 +47,10 @@ pub struct Mgr {
 	#[serde(default)]
 	pub linemode: Option<Style>,
 
+	// Alternating file entries
+	#[serde(default)]
+	pub stripe: Option<Style>,
+
 	// Find
 	pub find_keyword:  Style,
 	pub find_position: Style,

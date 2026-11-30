@@ -77,6 +77,9 @@ fn stage_2(lua: &Lua) -> mlua::Result<()> {
 mod linemode_tests;
 
 #[cfg(test)]
+mod file_list_tests;
+
+#[cfg(test)]
 mod tests {
 	use ratatui::{buffer::Buffer, layout::Rect};
 	use yazi_binding::elements::render_once;
@@ -89,6 +92,7 @@ mod tests {
 		stage_1(&lua).unwrap();
 		let widgets = lua.load(r#"
 			rt = { mgr = { filename_display = 'wrap', filename_max_lines = 2 } }
+			th = { mgr = {} }
 			Entity = {
 				_children = { { id = 1, width = 1 }, { id = 2, width = 2 }, { id = 4, width = 0 } },
 				new = function(self, f) return setmetatable({ _file = f }, { __index = self }) end,
