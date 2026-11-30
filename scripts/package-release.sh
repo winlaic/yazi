@@ -13,8 +13,15 @@ artifact_name="yazi-$build_target"
 artifact_dir="$PWD/target/release-artifacts"
 
 printf '[package] Starting package for %s\n' "$build_target"
+source_commit=$(git rev-parse --short HEAD)
 for binary in yazi ya; do
 	test -x "$binary_dir/$binary"
+	version=$("$binary_dir/$binary" --version)
+	printf '[package] %s\n' "$version"
+	if [[ "$version" != *"($source_commit "* ]]; then
+		printf '[package] Binary revision does not match source commit %s\n' "$source_commit" >&2
+		exit 1
+	fi
 done
 if [[ -n "$release_notes" ]]; then
 	test -f "$release_notes"
