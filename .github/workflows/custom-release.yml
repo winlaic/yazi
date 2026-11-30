@@ -1,0 +1,114 @@
+name: Custom release binaries
+
+on:
+  push:
+    tags: ["v*-custom.*"]
+
+permissions:
+  contents: read
+
+env:
+  YAZI_GEN_COMPLETIONS: "1"
+  CARGO_TERM_COLOR: always
+  TMPDIR: ${{ github.workspace }}/tmp
+  TMP: ${{ github.workspace }}/tmp
+  TEMP: ${{ github.workspace }}/tmp
+
+jobs:
+  linux:
+    name: ${{ matrix.target }} (glibc 2.31)
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ubuntu:20.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare glibc 2.31 build environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          mkdir -p "$TMPDIR"
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl git pkg-config file zip util-linux
+          test "$(getconf GNU_LIBC_VERSION)" = "glibc 2.31"
+
+      - uses: actions/checkout@v6
+
+      - name: Prepare workspace temporary directory
+        run: mkdir -p "$TMPDIR"
+
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ matrix.target }}-glibc231
+
+      - name: Build release
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Verify glibc compatibility and startup
+        run: ./scripts/test-linux-release.sh ${{ matrix.target }}
+
+      - name: Package binaries and documentation
+        run: ./scripts/package-release.sh ${{ matrix.target }} target/${{ matrix.target }}/release "docs/release-notes/$GITHUB_REF_NAME.md"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: target/release-artifacts/yazi-${{ matrix.target }}.zip
+          if-no-files-found: error
+
+  macos:
+    name: aarch64-apple-darwin
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Verify native arm64 runner
+        run: |
+          mkdir -p "$TMPDIR"
+          test "$(uname -m)" = arm64
+
+      - uses: dtolnay/rust-toolchain@1.92.0
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: aarch64-apple-darwin
+
+      - name: Build release
+        run: cargo build --release --locked --target aarch64-apple-darwin
+
+      - name: Verify native binaries
+        run: |
+          for binary in yazi ya; do
+            path="target/aarch64-apple-darwin/release/$binary"
+            file "$path"
+            test "$(lipo -archs "$path")" = arm64
+            "$path" --version
+          done
+
+      - name: Package binaries and documentation
+        run: ./scripts/package-release.sh aarch64-apple-darwin target/aarch64-apple-darwin/release "docs/release-notes/$GITHUB_REF_NAME.md"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: aarch64-apple-darwin
+          path: target/release-artifacts/yazi-aarch64-apple-darwin.zip
+          if-no-files-found: error

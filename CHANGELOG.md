@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/):
 
 ### Added
 
+- Configurable multiline filenames in parent, current, and directory preview panels, with row-aware navigation and mouse interaction ([configuration](docs/filename-display.md)).
+- Optional independent file metadata colors and alternating whole-entry backgrounds, preserving hovered highlights ([configuration](docs/filename-display.md)).
+
 - Custom tab name ([#3666])
 - New `--in` for `search` action to set search directory ([#3696])
 - Hover cursor over the new file after copying/cutting/linking/hardlinking/extracting ([#3846], [#3854])
